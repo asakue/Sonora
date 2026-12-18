@@ -1,7 +1,7 @@
 import type { Track } from '../types/music';
 import type { TrackListeningStats } from '../types/userProfile';
 import { selectOptimalSeeds } from './preferenceEngine';
-import { getApiBase } from '../config';
+import { getApiBase, waitForBackendReady } from '../config';
 
 export const QUEUE_STORAGE_KEY = 'sonora_saved_queue_v1';
 export const CURRENT_TRACK_STORAGE_KEY = 'sonora_saved_track_v1';
@@ -87,6 +87,11 @@ export async function buildPersonalizedQueue(
   let recommendations: Track[] = [];
 
   // 3. Query Backend MildWave Recommendation Engine if we have seeds
+  const backendReady = await waitForBackendReady();
+  if (!backendReady) {
+    return { queue, initialTrack: queue[0] ?? null };
+  }
+
   if (seedIds.length > 0) {
     try {
       const res = await fetch(`${getApiBase()}/api/mildwave/recommend`, {

@@ -62,9 +62,10 @@ export function recordListeningEvent(
   };
 
   const isSkip = listenedSeconds < 15;
+  const durationSec = track.duration > 0 ? track.duration / 1000 : 0;
   const isCompletion =
-    track.duration > 0
-      ? listenedSeconds >= Math.min(track.duration * 0.7, 180)
+    durationSec > 0
+      ? listenedSeconds >= Math.min(durationSec * 0.7, 180)
       : listenedSeconds >= 60;
 
   const updated: TrackListeningStats = {
@@ -180,7 +181,7 @@ export function selectOptimalSeeds(
   // Derive favorite artists with positive affinity
   const { topArtists } = deriveAggregatedPreferences(statsMap);
   const favoriteArtists = Object.entries(topArtists)
-    .filter(([_, score]) => score > 2.0)
+    .filter(([, score]) => score > 2.0)
     .sort((a, b) => b[1] - a[1])
     .map(([artist]) => artist)
     .slice(0, 5);

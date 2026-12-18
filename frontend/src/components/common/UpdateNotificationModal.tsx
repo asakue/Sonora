@@ -18,9 +18,7 @@ export const UpdateNotificationModal: React.FC<UpdateNotificationModalProps> = R
     markUpdateDismissed(updateInfo.tagName);
     const targetUrl = updateInfo.releaseUrl || 'https://github.com/asakue/Sonora/releases/latest';
 
-    // @ts-expect-error electronAPI exposed in preload
     if (window.electronAPI?.openExternal) {
-      // @ts-expect-error electronAPI exposed in preload
       window.electronAPI.openExternal(targetUrl);
     } else {
       window.open(targetUrl, '_blank');

@@ -88,7 +88,7 @@ const AtmosphericVolumeControl: React.FC = React.memo(() => {
           <div className="absolute inset-x-0 h-1.5 rounded-full bg-white/12 overflow-hidden">
             {/* Active Liquid Fill with dynamic cover-led gradient & neon bloom */}
             <div
-              className="h-full rounded-full transition-all duration-75"
+              className={`h-full rounded-full ${isDragging ? '' : 'transition-[width] duration-75'}`}
               style={{
                 width: `${volPercent}%`,
                 background:

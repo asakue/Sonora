@@ -2,6 +2,7 @@ import React from 'react';
 import { History, Play } from 'lucide-react';
 import { useAudioPlayer } from '../../context/AudioPlayerContext';
 import { useUserStore } from '../../context/UserStoreContext';
+import { formatTrackCountRu } from '../../utils/formatters';
 
 export const RecentlyPlayedPanel: React.FC = React.memo(() => {
   const { historyTracks } = useUserStore();
@@ -18,7 +19,7 @@ export const RecentlyPlayedPanel: React.FC = React.memo(() => {
         </div>
         {recentItems.length > 0 && (
           <span className="text-[11px] font-mono text-neutral-500">
-            {recentItems.length} трека
+            {formatTrackCountRu(recentItems.length)}
           </span>
         )}
       </div>

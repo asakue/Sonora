@@ -1,14 +1,15 @@
 import asyncio
+from html.parser import HTMLParser
 import json
 import logging
 import os
 import re
 import time
-from typing import Optional
+from typing import List, Optional
 import httpx
-from bs4 import BeautifulSoup
 
 from app.config import (
+    BUNDLED_CLIENT_ID_CACHE_FILE,
     CLIENT_ID_CACHE_FILE,
     SOUNDCLOUD_API_BASE,
     SOUNDCLOUD_WEB_URLS,
@@ -16,7 +17,6 @@ from app.config import (
 )
 
 logger = logging.getLogger("sonora.client_id")
-logging.basicConfig(level=logging.INFO)
 
 CLIENT_ID_PATTERNS = [
     re.compile(r'client_id[:=]\s*["\']([a-zA-Z0-9]{32})["\']'),
@@ -27,36 +27,75 @@ CLIENT_ID_PATTERNS = [
 ]
 
 
+class _ScriptSrcParser(HTMLParser):
+    """Lightweight stdlib replacement for BeautifulSoup script tag extraction."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.script_urls: List[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, Optional[str]]]) -> None:
+        if tag.lower() != "script":
+            return
+        for key, value in attrs:
+            if key.lower() == "src" and value:
+                if "sndcdn" in value or "soundcloud" in value or value.endswith(".js"):
+                    if value.startswith("//"):
+                        value = "https:" + value
+                    elif value.startswith("/"):
+                        value = f"https://soundcloud.com{value}"
+                    self.script_urls.append(value)
+                break
+
+
 class SoundCloudClientIdManager:
     def __init__(self):
         self._cached_client_id: Optional[str] = None
         self._lock = asyncio.Lock()
         self._load_from_disk()
 
+    def _read_cache_file(self, path) -> Optional[str]:
+        if not path.exists():
+            return None
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            client_id = data.get("client_id")
+            if isinstance(client_id, str) and len(client_id) == 32:
+                return client_id
+        except Exception as e:
+            logger.warning("Could not read client_id cache file %s: %s", path, e)
+        return None
+
     def _load_from_disk(self) -> None:
-        """Loads cached client_id from disk if valid and exists."""
-        if CLIENT_ID_CACHE_FILE.exists():
-            try:
-                data = json.loads(CLIENT_ID_CACHE_FILE.read_text(encoding="utf-8"))
-                client_id = data.get("client_id")
-                # Keys usually live for days/weeks. We keep cache unless invalidated.
-                if client_id and len(client_id) == 32:
-                    self._cached_client_id = client_id
-                    logger.info("Loaded SoundCloud client_id from disk cache: %s***", client_id[:6])
-            except Exception as e:
-                logger.warning("Could not read client_id cache file: %s", e)
+        """Loads cached client_id from writable cache dir, falling back to bundled seed."""
+        client_id = self._read_cache_file(CLIENT_ID_CACHE_FILE)
+        if not client_id and BUNDLED_CLIENT_ID_CACHE_FILE != CLIENT_ID_CACHE_FILE:
+            client_id = self._read_cache_file(BUNDLED_CLIENT_ID_CACHE_FILE)
+        if client_id:
+            self._cached_client_id = client_id
+            logger.info("Loaded SoundCloud client_id from disk cache: %s***", client_id[:6])
 
     def _save_to_disk(self, client_id: str) -> None:
-        """Persists validated client_id to disk."""
+        """Persists validated client_id to disk atomically."""
         try:
+            CLIENT_ID_CACHE_FILE.parent.mkdir(parents=True, exist_ok=True)
             payload = {
                 "client_id": client_id,
                 "updated_at": time.time(),
             }
-            CLIENT_ID_CACHE_FILE.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+            tmp_path = CLIENT_ID_CACHE_FILE.with_suffix(".tmp")
+            tmp_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+            os.replace(tmp_path, CLIENT_ID_CACHE_FILE)
             logger.info("Saved SoundCloud client_id to disk cache.")
         except Exception as e:
             logger.error("Failed to save client_id to disk: %s", e)
+
+    def get_cached_client_id(self) -> Optional[str]:
+        """Returns cached/env client_id without triggering network requests."""
+        env_key = os.getenv("SOUNDCLOUD_CLIENT_ID", "").strip()
+        if env_key and len(env_key) == 32:
+            return env_key
+        return self._cached_client_id
 
     def invalidate(self) -> None:
         """Clears in-memory and disk cache when 401/403 is encountered."""
@@ -93,7 +132,6 @@ class SoundCloudClientIdManager:
 
     async def get_client_id(self, force_refresh: bool = False) -> str:
         """Returns a valid SoundCloud client_id. Scrapes web bundles if necessary."""
-        # Check environment variable first
         env_key = os.getenv("SOUNDCLOUD_CLIENT_ID", "").strip()
         if env_key and len(env_key) == 32:
             return env_key
@@ -102,7 +140,6 @@ class SoundCloudClientIdManager:
             return self._cached_client_id
 
         async with self._lock:
-            # Double check inside lock
             if not force_refresh and self._cached_client_id:
                 return self._cached_client_id
 
@@ -114,7 +151,6 @@ class SoundCloudClientIdManager:
             }
 
             async with httpx.AsyncClient(headers=headers, follow_redirects=True, timeout=12.0) as http_client:
-                # 1. Scrape entry pages
                 for page_url in SOUNDCLOUD_WEB_URLS:
                     try:
                         logger.info("Inspecting %s for scripts...", page_url)
@@ -123,7 +159,6 @@ class SoundCloudClientIdManager:
                             continue
 
                         html = resp.text
-                        # Check inline script/text first
                         inline_match = self._scan_text(html)
                         if inline_match and await self._validate_client_id(http_client, inline_match):
                             self._cached_client_id = inline_match
@@ -131,19 +166,10 @@ class SoundCloudClientIdManager:
                             logger.info("Discovered valid client_id in page HTML: %s***", inline_match[:6])
                             return inline_match
 
-                        # Parse script src tags
-                        soup = BeautifulSoup(html, "html.parser")
-                        script_urls = []
-                        for script in soup.find_all("script"):
-                            src = script.get("src")
-                            if src and ("sndcdn" in src or "soundcloud" in src or src.endswith(".js")):
-                                if src.startswith("//"):
-                                    src = "https:" + src
-                                elif src.startswith("/"):
-                                    src = f"https://soundcloud.com{src}"
-                                script_urls.append(src)
+                        parser = _ScriptSrcParser()
+                        parser.feed(html)
+                        script_urls = parser.script_urls
 
-                        # Check scripts in reverse order (usually app bundles are at the end)
                         for script_url in reversed(script_urls[-15:]):
                             try:
                                 js_resp = await http_client.get(script_url, timeout=8.0)
@@ -160,7 +186,6 @@ class SoundCloudClientIdManager:
                     except Exception as page_err:
                         logger.warning("Error fetching %s: %s", page_url, page_err)
 
-            # Fallback check on previously known key if available
             if self._cached_client_id:
                 return self._cached_client_id
 
@@ -168,4 +193,3 @@ class SoundCloudClientIdManager:
 
 
 client_id_manager = SoundCloudClientIdManager()
-

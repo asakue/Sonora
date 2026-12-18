@@ -34,11 +34,14 @@ function compareSemver(vA: string, vB: string): number {
  * If a newer version exists and has not yet been dismissed by the user, returns UpdateInfo.
  */
 export async function checkForAppUpdates(): Promise<UpdateInfo | null> {
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), 5000);
   try {
     const res = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/releases/latest`, {
       headers: {
         Accept: 'application/vnd.github.v3+json',
       },
+      signal: controller.signal,
     });
 
     if (!res.ok) {
@@ -73,6 +76,8 @@ export async function checkForAppUpdates(): Promise<UpdateInfo | null> {
   } catch (err) {
     console.warn('Update check failed (offline or network error):', err);
     return null;
+  } finally {
+    window.clearTimeout(timeoutId);
   }
 }
 

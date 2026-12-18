@@ -62,6 +62,8 @@ export const HistoryView: React.FC = () => {
                     <img
                       src={track.artwork_url}
                       alt={track.title}
+                      loading="lazy"
+                      decoding="async"
                       className="w-full h-full object-cover"
                     />
                   ) : null}

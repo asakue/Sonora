@@ -30,6 +30,7 @@ const VerticalFader: React.FC<VerticalFaderProps> = React.memo(({
   const trackRef = useRef<HTMLDivElement>(null);
   const isDraggingRef = useRef(false);
   const lastCommittedRef = useRef(value);
+  const localValRef = useRef(value);
 
   // Local state for instantaneous 120 FPS visual response
   const [localVal, setLocalVal] = useState(value);
@@ -37,6 +38,7 @@ const VerticalFader: React.FC<VerticalFaderProps> = React.memo(({
   useEffect(() => {
     if (!isDraggingRef.current) {
       setLocalVal(value);
+      localValRef.current = value;
       lastCommittedRef.current = value;
     }
   }, [value]);
@@ -51,6 +53,7 @@ const VerticalFader: React.FC<VerticalFaderProps> = React.memo(({
     const steppedVal = Math.round(rawVal / step) * step;
     const clamped = Math.max(min, Math.min(max, steppedVal));
 
+    localValRef.current = clamped;
     setLocalVal(clamped);
     // Direct Web Audio C++ parameter update (0ms, 0 React context overhead)
     onChangeLive(clamped);
@@ -71,8 +74,9 @@ const VerticalFader: React.FC<VerticalFaderProps> = React.memo(({
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
     if (isDraggingRef.current) {
       isDraggingRef.current = false;
-      lastCommittedRef.current = localVal;
-      onChangeEnd(localVal);
+      const finalVal = localValRef.current;
+      lastCommittedRef.current = finalVal;
+      onChangeEnd(finalVal);
       try {
         (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
       } catch {}
@@ -147,7 +151,7 @@ const VerticalFader: React.FC<VerticalFaderProps> = React.memo(({
 
           {/* Dynamic Waterfall Solid Pure White Fill from center (0dB) - No Gradients */}
           <div
-            className="absolute w-full rounded-full transition-all duration-75"
+            className="absolute w-full rounded-full"
             style={{
               bottom: localVal >= 0 ? '50%' : `${normalized}%`,
               top: localVal >= 0 ? `${100 - normalized}%` : '50%',
@@ -159,7 +163,7 @@ const VerticalFader: React.FC<VerticalFaderProps> = React.memo(({
 
         {/* Specular Liquid Glass Thumb Droplet */}
         <div
-          className="absolute w-5 h-5 rounded-full bg-white transition-transform duration-75 group-hover/fader:scale-110 active:scale-125 pointer-events-none"
+          className="absolute w-5 h-5 rounded-full bg-white group-hover/fader:scale-110 active:scale-125 pointer-events-none"
           style={{
             bottom: `calc(${normalized}% - 10px)`,
             boxShadow:
@@ -206,10 +210,12 @@ const HorizontalSlider: React.FC<HorizontalSliderProps> = React.memo(({
 }) => {
   const trackRef = useRef<HTMLDivElement>(null);
   const isDraggingRef = useRef(false);
+  const localValRef = useRef(value);
   const [localVal, setLocalVal] = useState(value);
 
   useEffect(() => {
     if (!isDraggingRef.current) {
+      localValRef.current = value;
       setLocalVal(value);
     }
   }, [value]);
@@ -224,6 +230,7 @@ const HorizontalSlider: React.FC<HorizontalSliderProps> = React.memo(({
     const steppedVal = Math.round(rawVal / step) * step;
     const clamped = Math.max(min, Math.min(max, steppedVal));
 
+    localValRef.current = clamped;
     setLocalVal(clamped);
     onChangeLive(clamped);
   };
@@ -243,7 +250,7 @@ const HorizontalSlider: React.FC<HorizontalSliderProps> = React.memo(({
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
     if (isDraggingRef.current) {
       isDraggingRef.current = false;
-      onChangeEnd(localVal);
+      onChangeEnd(localValRef.current);
       try {
         (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
       } catch {}
@@ -311,7 +318,7 @@ const HorizontalSlider: React.FC<HorizontalSliderProps> = React.memo(({
 
           {/* Solid Pure White Active Fill (position: absolute ensures correct origin for center-zero Pan) */}
           <div
-            className="absolute top-0 bottom-0 rounded-full transition-all duration-75"
+            className="absolute top-0 bottom-0 rounded-full"
             style={{
               left: isCenterZero
                 ? localVal < 0
@@ -329,7 +336,7 @@ const HorizontalSlider: React.FC<HorizontalSliderProps> = React.memo(({
 
         {/* Specular Liquid Glass Thumb Droplet */}
         <div
-          className="absolute w-4 h-4 rounded-full bg-white transition-transform duration-75 group-hover/slider:scale-115 active:scale-125 pointer-events-none"
+          className="absolute w-4 h-4 rounded-full bg-white group-hover/slider:scale-115 active:scale-125 pointer-events-none"
           style={{
             left: `calc(${percent}% - 8px)`,
             boxShadow: '0 2px 8px rgba(0, 0, 0, 0.85), 0 0 4px rgba(255, 255, 255, 0.6), inset 0 1px 1px #fff',

@@ -87,7 +87,7 @@ class MildWaveEngine:
 
         # If candidate pool is still low, search based on style keywords
         if len(candidates) < limit:
-            fallback_query = style_preset if style_preset in TAG_WEIGHTS else "ambient"
+            fallback_query = style_preset if (style_preset in TAG_WEIGHTS and style_preset != "discovery") else "ambient"
             try:
                 search_fallback = await sc_client.search_tracks(fallback_query, limit=15)
                 for t in search_fallback:

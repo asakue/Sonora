@@ -1,31 +1,63 @@
+from contextlib import asynccontextmanager
+import asyncio
 import logging
+from typing import List, Optional
 import urllib.parse
-from typing import Any, Dict, List, Optional
-import httpx
 from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import PlainTextResponse, StreamingResponse
 from pydantic import BaseModel
 
+logging.basicConfig(level=logging.INFO)
+# Prevent httpx/httpcore from logging massive signed CloudFront URLs on every audio chunk
+logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("httpcore").setLevel(logging.WARNING)
+logger = logging.getLogger("sonora.main")
+
 from app.config import CORS_ORIGINS
 from app.soundcloud.client import sc_client
 from app.soundcloud.client_id_manager import client_id_manager
-from app.soundcloud.stream_proxy import stream_proxy
+from app.soundcloud.stream_proxy import is_allowed_media_url, stream_proxy
 from app.services.mildwave import mildwave_engine
 
-logger = logging.getLogger("sonora.main")
-logging.basicConfig(level=logging.INFO)
+_warmup_task: Optional[asyncio.Task] = None
+
+
+async def _warmup_client_id() -> None:
+    try:
+        await client_id_manager.get_client_id()
+    except Exception as e:
+        logger.warning("Background SoundCloud client_id warm-up failed: %s", e)
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    global _warmup_task
+    # Warm up client_id asynchronously only if not already loaded from disk cache
+    if not client_id_manager.get_cached_client_id():
+        _warmup_task = asyncio.create_task(_warmup_client_id())
+    try:
+        yield
+    finally:
+        if _warmup_task and not _warmup_task.done():
+            _warmup_task.cancel()
+        await sc_client.aclose()
+        await stream_proxy.aclose()
+
 
 app = FastAPI(
     title="Sonora Audio API",
     description="SoundCloud v2 streaming proxy & MildWave recommendation engine",
     version="1.1.0",
+    lifespan=lifespan,
 )
 
+# Wildcard origin + allow_credentials=True violates the Fetch CORS spec
+_has_wildcard = "*" in CORS_ORIGINS
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=CORS_ORIGINS,
-    allow_credentials=True,
+    allow_origins=["*"] if _has_wildcard else CORS_ORIGINS,
+    allow_credentials=not _has_wildcard,
     allow_methods=["*"],
     allow_headers=["*"],
     expose_headers=["Content-Range", "Content-Length", "Accept-Ranges"],
@@ -41,11 +73,9 @@ class MildWaveRequest(BaseModel):
 
 
 @app.get("/api/health")
-@app.get("/health")
-@app.get("/api/index.py")
-@app.get("/")
 async def health_check():
-    client_id = await client_id_manager.get_client_id()
+    """Returns server readiness immediately without blocking on network scraping."""
+    client_id = client_id_manager.get_cached_client_id()
     return {
         "status": "healthy",
         "service": "Sonora API",
@@ -55,7 +85,6 @@ async def health_check():
 
 
 @app.post("/api/client-id/refresh")
-@app.post("/client-id/refresh")
 async def force_refresh_client_id():
     client_id_manager.invalidate()
     new_id = await client_id_manager.get_client_id(force_refresh=True)
@@ -63,7 +92,6 @@ async def force_refresh_client_id():
 
 
 @app.get("/api/search")
-@app.get("/search")
 async def search_tracks(
     q: str = Query(..., description="Query search term"),
     limit: int = Query(20, ge=1, le=50),
@@ -78,7 +106,6 @@ async def search_tracks(
 
 
 @app.get("/api/tracks/{track_id}")
-@app.get("/tracks/{track_id}")
 async def get_track_info(track_id: int):
     try:
         track = await sc_client.get_track(track_id)
@@ -89,7 +116,6 @@ async def get_track_info(track_id: int):
 
 
 @app.get("/api/tracks/{track_id}/related")
-@app.get("/tracks/{track_id}/related")
 async def get_related_tracks(track_id: int, limit: int = Query(15, ge=1, le=30)):
     try:
         tracks = await sc_client.get_related_tracks(track_id, limit=limit)
@@ -100,7 +126,6 @@ async def get_related_tracks(track_id: int, limit: int = Query(15, ge=1, le=30))
 
 
 @app.get("/api/stream/{track_id}/info")
-@app.get("/stream/{track_id}/info")
 async def get_stream_info(track_id: int, request: Request):
     """Inspects track transcodings and returns the appropriate stream proxy URL."""
     try:
@@ -110,7 +135,6 @@ async def get_stream_info(track_id: int, request: Request):
         if not transcodings:
             raise HTTPException(status_code=404, detail="No media transcodings for this track")
 
-        # Check if progressive stream is available
         has_progressive = any(
             (t.get("format") or {}).get("protocol") == "progressive"
             for t in transcodings
@@ -123,12 +147,11 @@ async def get_stream_info(track_id: int, request: Request):
                 "protocol": "progressive",
                 "stream_url": f"{base_url}/api/stream/{track_id}/raw",
             }
-        else:
-            return {
-                "track_id": track_id,
-                "protocol": "hls",
-                "stream_url": f"{base_url}/api/stream/{track_id}/playlist.m3u8",
-            }
+        return {
+            "track_id": track_id,
+            "protocol": "hls",
+            "stream_url": f"{base_url}/api/stream/{track_id}/playlist.m3u8",
+        }
     except HTTPException:
         raise
     except Exception as e:
@@ -137,25 +160,23 @@ async def get_stream_info(track_id: int, request: Request):
 
 
 @app.get("/api/stream/{track_id}/raw")
-@app.get("/stream/{track_id}/raw")
 async def stream_raw(track_id: int, request: Request):
     """Streams progressive audio file from upstream CDN with Range header support."""
     try:
         cdn_url = await sc_client.resolve_stream_url(track_id)
         range_header = request.headers.get("Range")
-        headers = {}
-        if range_header:
-            headers["Range"] = range_header
+        headers = {"Range": range_header} if range_header else {}
 
         stream_gen, status_code, resp_headers = await stream_proxy.get_stream_generator(cdn_url, headers)
         return StreamingResponse(stream_gen, status_code=status_code, headers=resp_headers)
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error("Stream raw error for %s: %s", track_id, e)
         raise HTTPException(status_code=502, detail=f"Audio stream error: {str(e)}")
 
 
 @app.get("/api/stream/{track_id}/playlist.m3u8")
-@app.get("/stream/{track_id}/playlist.m3u8")
 async def stream_hls_playlist(track_id: int, request: Request):
     """Fetches upstream m3u8 playlist and returns rewritten proxy URIs."""
     try:
@@ -169,64 +190,59 @@ async def stream_hls_playlist(track_id: int, request: Request):
                 "Access-Control-Allow-Origin": "*",
             },
         )
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error("HLS playlist error for %s: %s", track_id, e)
         raise HTTPException(status_code=502, detail=f"HLS playlist error: {str(e)}")
 
 
 @app.get("/api/stream/chunk")
-@app.get("/stream/chunk")
-async def stream_chunk(url: str = Query(...), request: Request = None):
-    """Proxies a single audio segment/init chunk from SoundCloud CloudFront CDN."""
+async def stream_chunk(request: Request, url: str = Query(...)):
+    """Proxies a single audio segment/init chunk from SoundCloud CDN."""
+    if not is_allowed_media_url(url):
+        raise HTTPException(status_code=400, detail="Disallowed or invalid stream URL")
     try:
-        decoded_url = urllib.parse.unquote(url)
-        range_header = request.headers.get("Range") if request else None
-        headers = {}
-        if range_header:
-            headers["Range"] = range_header
+        range_header = request.headers.get("Range")
+        headers = {"Range": range_header} if range_header else {}
 
-        stream_gen, status_code, resp_headers = await stream_proxy.get_stream_generator(decoded_url, headers)
+        stream_gen, status_code, resp_headers = await stream_proxy.get_stream_generator(url, headers)
         return StreamingResponse(stream_gen, status_code=status_code, headers=resp_headers)
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error("Error proxying chunk: %s", e)
         raise HTTPException(status_code=502, detail=f"Chunk proxy error: {str(e)}")
 
 
 @app.get("/api/proxy/image")
-@app.get("/proxy/image")
 async def proxy_image(url: str = Query(...)):
-    """Proxies artwork image with full CORS headers so frontend canvas can extract color palette without browser taint."""
-    decoded_url = urllib.parse.unquote(url)
-    if not (decoded_url.startswith("https://") or decoded_url.startswith("http://")):
+    """Proxies artwork image with full CORS headers so frontend canvas can extract color palette without taint."""
+    parsed = urllib.parse.urlsplit(url)
+    if parsed.scheme not in ("https", "http") or not parsed.hostname:
         raise HTTPException(status_code=400, detail="Invalid image URL")
     try:
-        async with httpx.AsyncClient(timeout=10.0, follow_redirects=True) as client:
-            resp = await client.get(
-                decoded_url,
-                headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
-            )
-            if resp.status_code != 200:
-                raise HTTPException(status_code=resp.status_code, detail="Failed to fetch image from CDN")
-            content_type = resp.headers.get("content-type", "image/jpeg")
-            return Response(
-                content=resp.content,
-                media_type=content_type,
-                headers={
-                    "Cache-Control": "public, max-age=86400, immutable",
-                    "Access-Control-Allow-Origin": "*",
-                    "Access-Control-Allow-Methods": "GET, OPTIONS",
-                    "Access-Control-Allow-Headers": "*",
-                },
-            )
+        status_code, content, content_type = await stream_proxy.fetch_bytes(url, timeout=10.0)
+        if status_code != 200:
+            raise HTTPException(status_code=status_code, detail="Failed to fetch image from CDN")
+        return Response(
+            content=content,
+            media_type=content_type,
+            headers={
+                "Cache-Control": "public, max-age=86400, immutable",
+                "Access-Control-Allow-Origin": "*",
+                "Access-Control-Allow-Methods": "GET, OPTIONS",
+                "Access-Control-Allow-Headers": "*",
+            },
+        )
     except HTTPException:
         raise
     except Exception as e:
-        logger.warning("Error proxying image %s: %s", decoded_url, e)
+        logger.warning("Error proxying image %s: %s", url[:80], e)
         raise HTTPException(status_code=502, detail=f"Image proxy error: {str(e)}")
 
 
 @app.post("/api/mildwave/recommend")
-@app.post("/mildwave/recommend")
 async def generate_mildwave(body: MildWaveRequest):
     try:
         tracks = await mildwave_engine.generate_wave(
@@ -244,4 +260,3 @@ async def generate_mildwave(body: MildWaveRequest):
     except Exception as e:
         logger.error("MildWave recommendation error: %s", e)
         raise HTTPException(status_code=500, detail=f"MildWave generation error: {str(e)}")
-

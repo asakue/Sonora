@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Disc,
   Flame,
@@ -14,7 +14,7 @@ import { useAudioPlayer } from '../../context/AudioPlayerContext';
 import { useUserStore } from '../../context/UserStoreContext';
 import type { MildWaveStyle, Track } from '../../types/music';
 import { formatDuration } from '../../utils/formatters';
-import { getApiBase } from '../../config';
+import { getApiBase, waitForBackendReady } from '../../config';
 
 interface MildWaveDrawerProps {
   isOpen: boolean;
@@ -36,11 +36,39 @@ export const MildWaveDrawer: React.FC<MildWaveDrawerProps> = ({ isOpen, onClose 
   const [loading, setLoading] = useState(false);
   const [waveTracks, setWaveTracks] = useState<Track[]>([]);
   const [generated, setGenerated] = useState(false);
+  const [waveError, setWaveError] = useState<string | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    if (isOpen) {
+      window.addEventListener('keydown', handleKeyDown);
+    }
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      abortRef.current?.abort();
+    };
+  }, [isOpen, onClose]);
 
   const generateWave = async () => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     setLoading(true);
     setGenerated(true);
+    setWaveError(null);
     try {
+      const ready = await waitForBackendReady();
+      if (controller.signal.aborted) return;
+      if (!ready) {
+        setWaveTracks([]);
+        setWaveError('Локальный аудиосервер недоступен');
+        return;
+      }
+
       const res = await fetch(`${getApiBase()}/api/mildwave/recommend`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -51,16 +79,25 @@ export const MildWaveDrawer: React.FC<MildWaveDrawerProps> = ({ isOpen, onClose 
           style_preset: mildWaveStyle,
           limit: 20,
         }),
+        signal: controller.signal,
       });
 
+      if (controller.signal.aborted) return;
       if (res.ok) {
         const data = await res.json();
         setWaveTracks(data.tracks || []);
+      } else {
+        setWaveTracks([]);
+        setWaveError(`Ошибка генерации (${res.status})`);
       }
     } catch (e) {
+      if ((e as Error)?.name === 'AbortError') return;
       console.error('MildWave error:', e);
+      setWaveError('Не удалось собрать подборку. Проверьте подключение.');
     } finally {
-      setLoading(false);
+      if (abortRef.current === controller) {
+        setLoading(false);
+      }
     }
   };
 
@@ -199,6 +236,8 @@ export const MildWaveDrawer: React.FC<MildWaveDrawerProps> = ({ isOpen, onClose 
                         <img
                           src={track.artwork_url}
                           alt={track.title}
+                          loading="lazy"
+                          decoding="async"
                           className="w-full h-full object-cover"
                         />
                       ) : null}
@@ -230,7 +269,7 @@ export const MildWaveDrawer: React.FC<MildWaveDrawerProps> = ({ isOpen, onClose 
           ) : generated ? (
             <div className="py-20 flex flex-col items-center justify-center text-center text-neutral-500 gap-2">
               <Radio size={32} strokeWidth={1.2} />
-              <p className="text-sm font-medium">Не удалось собрать подборку</p>
+              <p className="text-sm font-medium">{waveError || 'Не удалось собрать подборку'}</p>
               <p className="text-xs text-neutral-600">Попробуйте сменить настройку настроения или выбрать другой трек</p>
             </div>
           ) : (

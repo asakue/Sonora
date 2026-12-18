@@ -9,10 +9,13 @@ interface VisualizerProps {
 function parseHexToHsl(hex: string): [number, number, number] {
   let clean = hex.replace('#', '').trim();
   if (clean.length === 3) {
-    clean = clean.split('').map((c) => c + c).join('');
+    clean = clean
+      .split('')
+      .map((c) => c + c)
+      .join('');
   }
   const num = parseInt(clean, 16);
-  if (isNaN(num)) return [0.68, 0.75, 0.55]; // fallback indigo
+  if (isNaN(num)) return [0.68, 0.75, 0.55];
   const r = (num >> 16) & 255;
   const g = (num >> 8) & 255;
   const b = num & 255;
@@ -63,19 +66,12 @@ function hslToHex(h: number, s: number, l: number): string {
   return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
 }
 
-/**
- * Builds a pure monochromatic gradient of ONE single hue:
- * - bottom: deep, rich saturated tone of that hue
- * - top: luminous, bright, shining tone of the EXACT same hue
- */
 function getMonochromaticGradient(baseHex: string): { bottom: string; top: string } {
   const [h, s, l] = parseHexToHsl(baseHex);
-  // Bottom: deeper, rich saturated tone of the SAME hue
-  const bottomL = Math.max(0.35, Math.min(0.50, l * 0.85));
-  const bottomS = Math.min(1.0, Math.max(0.70, s * 1.15));
+  const bottomL = Math.max(0.35, Math.min(0.5, l * 0.85));
+  const bottomS = Math.min(1.0, Math.max(0.7, s * 1.15));
   const bottom = hslToHex(h, bottomS, bottomL);
 
-  // Top: luminous, bright, shining tone of the SAME hue
   const topL = Math.min(0.85, Math.max(0.68, l * 1.35 + 0.12));
   const topS = Math.min(1.0, Math.max(0.55, s * 0.95));
   const top = hslToHex(h, topS, topL);
@@ -84,36 +80,37 @@ function getMonochromaticGradient(baseHex: string): { bottom: string; top: strin
 }
 
 export const Visualizer: React.FC<VisualizerProps> = ({ className = '', barsCount = 28 }) => {
-  const { isPlaying, getFrequencyData, currentTrack } = useAudioPlayer();
+  const { isPlaying, getFrequencyData } = useAudioPlayer();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const animFrameRef = useRef<number | null>(null);
-
-  // Smoothing buffer for gentle transitions
   const smoothedHeights = useRef<number[]>(new Array(barsCount).fill(4));
-  // Cached single-hue monochromatic gradient colors from cover
+
   const monoGradientRef = useRef<{ bottom: string; top: string }>({
     bottom: '#4f46e5',
     top: '#c7d2fe',
   });
+  const cachedCanvasGradRef = useRef<{
+    bottom: string;
+    top: string;
+    height: number;
+    grad: CanvasGradient | null;
+  }>({ bottom: '', top: '', height: 0, grad: null });
 
+  // React to cover palette updates via custom event instead of polling every second
   useEffect(() => {
     const updateColors = () => {
       try {
         const style = getComputedStyle(document.documentElement);
         const coverColor = style.getPropertyValue('--cover-b').trim() || '#6366f1';
         monoGradientRef.current = getMonochromaticGradient(coverColor);
-      } catch {
-        // fallback
-      }
+      } catch {}
     };
     updateColors();
-    const timer = setTimeout(updateColors, 150);
-    const interval = setInterval(updateColors, 1000);
+    window.addEventListener('sonora:palette-change', updateColors);
     return () => {
-      clearTimeout(timer);
-      clearInterval(interval);
+      window.removeEventListener('sonora:palette-change', updateColors);
     };
-  }, [currentTrack?.artwork_url]);
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -121,7 +118,24 @@ export const Visualizer: React.FC<VisualizerProps> = ({ className = '', barsCoun
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const drawFrame = (animate: boolean) => {
+    if (smoothedHeights.current.length !== barsCount) {
+      smoothedHeights.current = new Array(barsCount).fill(4);
+    }
+
+    const getSharedGradient = (height: number): CanvasGradient => {
+      const { bottom, top } = monoGradientRef.current;
+      const cached = cachedCanvasGradRef.current;
+      if (cached.grad && cached.bottom === bottom && cached.top === top && cached.height === height) {
+        return cached.grad;
+      }
+      const grad = ctx.createLinearGradient(0, height, 0, 0);
+      grad.addColorStop(0, bottom);
+      grad.addColorStop(1, top);
+      cachedCanvasGradRef.current = { bottom, top, height, grad };
+      return grad;
+    };
+
+    const drawFrame = () => {
       const width = canvas.width;
       const height = canvas.height;
       ctx.clearRect(0, 0, width, height);
@@ -129,82 +143,95 @@ export const Visualizer: React.FC<VisualizerProps> = ({ className = '', barsCoun
       const freqData = isPlaying ? getFrequencyData() : null;
       const gap = 3;
       const barWidth = Math.max(3, (width - gap * (barsCount - 1)) / barsCount);
-      const { bottom, top } = monoGradientRef.current;
+      const radius = barWidth / 2;
+
+      // One shared gradient object per frame instead of barsCount allocations per frame
+      ctx.fillStyle = getSharedGradient(height);
 
       for (let i = 0; i < barsCount; i++) {
-        let targetHeight = 4; // Idle resting height
+        let targetHeight = 4;
 
         if (freqData && isPlaying) {
-          // Map index to frequency bin (give more weight to bass & mids)
           const dataIdx = Math.floor((i / barsCount) * (freqData.length * 0.75));
           const val = freqData[dataIdx] || 0;
-          // Scale from 0-255 to 4 -> height - 6
           targetHeight = Math.max(4, (val / 255) * (height - 8));
         }
 
-        // Asymmetric attack/decay smoothing: punchy hit, silky organic decay
-        const prevH = smoothedHeights.current[i];
-        if (targetHeight > prevH) {
-          smoothedHeights.current[i] += (targetHeight - prevH) * 0.38; // Fast attack
-        } else {
-          smoothedHeights.current[i] += (targetHeight - prevH) * 0.12; // Gentle liquid decay
-        }
-        const currentH = smoothedHeights.current[i];
+        const prevH = smoothedHeights.current[i] ?? 4;
+        const nextH =
+          targetHeight > prevH
+            ? prevH + (targetHeight - prevH) * 0.38
+            : prevH + (targetHeight - prevH) * 0.12;
+        smoothedHeights.current[i] = nextH;
 
         const x = i * (barWidth + gap);
-        const y = height - currentH;
+        const y = height - nextH;
 
-        // Draw pill bar
         ctx.beginPath();
-        const radius = barWidth / 2;
-        ctx.moveTo(x + radius, y);
-        ctx.lineTo(x + barWidth - radius, y);
-        ctx.quadraticCurveTo(x + barWidth, y, x + barWidth, y + radius);
-        ctx.lineTo(x + barWidth, height - radius);
-        ctx.quadraticCurveTo(x + barWidth, height, x + barWidth - radius, height);
-        ctx.lineTo(x + radius, height);
-        ctx.quadraticCurveTo(x, height, x, height - radius);
-        ctx.lineTo(x, y + radius);
-        ctx.quadraticCurveTo(x, y, x + radius, y);
-        ctx.closePath();
-
-        // Monochromatic single-hue gradient: from deep tone at bottom to luminous tone of the SAME color at top
-        const grad = ctx.createLinearGradient(0, height, 0, y);
-        grad.addColorStop(0, bottom);
-        grad.addColorStop(1, top);
-        ctx.fillStyle = grad;
+        if (typeof ctx.roundRect === 'function') {
+          ctx.roundRect(x, y, barWidth, nextH, radius);
+        } else {
+          ctx.moveTo(x + radius, y);
+          ctx.lineTo(x + barWidth - radius, y);
+          ctx.quadraticCurveTo(x + barWidth, y, x + barWidth, y + radius);
+          ctx.lineTo(x + barWidth, height - radius);
+          ctx.quadraticCurveTo(x + barWidth, height, x + barWidth - radius, height);
+          ctx.lineTo(x + radius, height);
+          ctx.quadraticCurveTo(x, height, x, height - radius);
+          ctx.lineTo(x, y + radius);
+          ctx.quadraticCurveTo(x, y, x + radius, y);
+          ctx.closePath();
+        }
         ctx.fill();
-      }
-
-      if (animate && isPlaying) {
-        animFrameRef.current = requestAnimationFrame(() => drawFrame(true));
       }
     };
 
-    if (isPlaying) {
-      drawFrame(true);
+    const startLoop = () => {
+      if (animFrameRef.current !== null) return;
+      const tick = () => {
+        if (document.hidden || !isPlaying) {
+          animFrameRef.current = null;
+          return;
+        }
+        drawFrame();
+        animFrameRef.current = requestAnimationFrame(tick);
+      };
+      animFrameRef.current = requestAnimationFrame(tick);
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        if (animFrameRef.current !== null) {
+          cancelAnimationFrame(animFrameRef.current);
+          animFrameRef.current = null;
+        }
+      } else if (isPlaying) {
+        startLoop();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    if (isPlaying && !document.hidden) {
+      drawFrame();
+      startLoop();
     } else {
-      // Idle: render resting bars once and STOP looping animation frames!
       smoothedHeights.current.fill(4);
-      drawFrame(false);
+      drawFrame();
     }
 
     return () => {
-      if (animFrameRef.current) {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      if (animFrameRef.current !== null) {
         cancelAnimationFrame(animFrameRef.current);
+        animFrameRef.current = null;
       }
     };
   }, [isPlaying, getFrequencyData, barsCount]);
 
   return (
     <div className={`relative flex items-center justify-center ${className}`}>
-      <canvas
-        ref={canvasRef}
-        width={320}
-        height={120}
-        className="w-full h-full max-h-[150px]"
-      />
+      <canvas ref={canvasRef} width={320} height={120} className="w-full h-full max-h-[150px]" />
     </div>
   );
 };
-

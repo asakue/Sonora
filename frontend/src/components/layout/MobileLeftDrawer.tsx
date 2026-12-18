@@ -47,8 +47,8 @@ export const MobileLeftDrawer: React.FC<MobileLeftDrawerProps> = React.memo(({
 
       {/* Sliding Drawer with cover-tinted frosted liquid glass and native spring physics */}
       <div
-        className={`relative w-full max-w-sm h-full flex flex-col shadow-2xl z-10 overflow-hidden transform-gpu will-change-transform transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-          isOpen ? 'translate-x-0 pointer-events-auto' : '-translate-x-full pointer-events-none'
+        className={`relative w-full max-w-sm h-full flex flex-col shadow-2xl z-10 overflow-hidden transform-gpu will-change-transform animate-drawer-left ${
+          isOpen ? 'pointer-events-auto' : 'pointer-events-none'
         }`}
         style={{
           background: `

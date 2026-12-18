@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Heart,
   ListPlus,
@@ -12,7 +12,7 @@ import { useAudioPlayer } from '../../context/AudioPlayerContext';
 import { useUserStore } from '../../context/UserStoreContext';
 import type { Track } from '../../types/music';
 import { formatDuration, formatNumberCompact } from '../../utils/formatters';
-import { getApiBase } from '../../config';
+import { getApiBase, waitForBackendReady } from '../../config';
 
 interface SearchDrawerProps {
   isOpen: boolean;
@@ -26,6 +26,8 @@ export const SearchDrawer: React.FC<SearchDrawerProps> = ({ isOpen, onClose }) =
   const [results, setResults] = useState<Track[]>([]);
   const [loading, setLoading] = useState(false);
   const [searched, setSearched] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
   const { playTrack, addToQueue } = useAudioPlayer();
   const { isLiked, toggleLike } = useUserStore();
@@ -37,28 +39,52 @@ export const SearchDrawer: React.FC<SearchDrawerProps> = ({ isOpen, onClose }) =
     if (isOpen) {
       window.addEventListener('keydown', handleKeyDown);
     }
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      abortRef.current?.abort();
+    };
   }, [isOpen, onClose]);
 
   const performSearch = async (searchTerm: string) => {
     const term = searchTerm.trim();
     if (!term) return;
 
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     setLoading(true);
     setSearched(true);
+    setSearchError(null);
     try {
-      const res = await fetch(`${getApiBase()}/api/search?q=${encodeURIComponent(term)}&limit=25`);
+      const ready = await waitForBackendReady();
+      if (controller.signal.aborted) return;
+      if (!ready) {
+        setResults([]);
+        setSearchError('Локальный аудиосервер недоступен');
+        return;
+      }
+
+      const res = await fetch(`${getApiBase()}/api/search?q=${encodeURIComponent(term)}&limit=25`, {
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted) return;
       if (res.ok) {
         const data = await res.json();
         setResults(data.tracks || []);
       } else {
         setResults([]);
+        setSearchError(`Ошибка поиска (${res.status})`);
       }
     } catch (e) {
+      if ((e as Error)?.name === 'AbortError') return;
       console.error('Search failed:', e);
       setResults([]);
+      setSearchError('Не удалось выполнить поиск. Проверьте подключение.');
     } finally {
-      setLoading(false);
+      if (abortRef.current === controller) {
+        setLoading(false);
+      }
     }
   };
 
@@ -167,6 +193,8 @@ export const SearchDrawer: React.FC<SearchDrawerProps> = ({ isOpen, onClose }) =
                         <img
                           src={track.artwork_url}
                           alt={track.title}
+                          loading="lazy"
+                          decoding="async"
                           className="w-full h-full object-cover"
                         />
                       ) : (
@@ -228,8 +256,10 @@ export const SearchDrawer: React.FC<SearchDrawerProps> = ({ isOpen, onClose }) =
           ) : searched ? (
             <div className="py-20 flex flex-col items-center justify-center text-center text-neutral-500 gap-2">
               <Search size={32} strokeWidth={1.2} />
-              <p className="text-sm font-medium">Ничего не нашлось</p>
-              <p className="text-xs text-neutral-600">Попробуйте изменить поисковый запрос</p>
+              <p className="text-sm font-medium">{searchError || 'Ничего не нашлось'}</p>
+              <p className="text-xs text-neutral-600">
+                {searchError ? 'Попробуйте повторить запрос чуть позже' : 'Попробуйте изменить поисковый запрос'}
+              </p>
             </div>
           ) : (
             <div className="py-20 flex flex-col items-center justify-center text-center text-neutral-500 gap-2">

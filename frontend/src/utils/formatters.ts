@@ -24,3 +24,12 @@ export function formatNumberCompact(num?: number): string {
   return num.toString();
 }
 
+export function formatTrackCountRu(count: number): string {
+  const abs = Math.abs(count) % 100;
+  const last = abs % 10;
+  if (abs > 10 && abs < 20) return `${count} треков`;
+  if (last === 1) return `${count} трек`;
+  if (last >= 2 && last <= 4) return `${count} трека`;
+  return `${count} треков`;
+}
+
