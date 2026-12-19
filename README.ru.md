@@ -2,96 +2,86 @@
 
 # Sonora
 
-**Hi-Fi музыкальный плеер с каталогом SoundCloud, умным радио MildWave, 5-полосным эквалайзером, 3D-стерео и адаптивным интерфейсом Liquid Glass.**
+Плеер для SoundCloud (Windows, Android и Web) с умным радио MildWave, 5-полосным эквалайзером, 3D-стерео и адаптивным интерфейсом Liquid Glass.
 
-[English](README.md) | **Русский**
-
-[![Latest Release](https://img.shields.io/github/v/release/asakue/Sonora?style=for-the-badge&color=6366f1)](https://github.com/asakue/Sonora/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/asakue/Sonora/total?style=for-the-badge&color=ec4899)](https://github.com/asakue/Sonora/releases)
-[![Stars](https://img.shields.io/github/stars/asakue/Sonora?style=for-the-badge&color=f59e0b)](https://github.com/asakue/Sonora/stargazers)
-[![License](https://img.shields.io/github/license/asakue/Sonora?style=for-the-badge&color=10b981)](LICENSE)
-![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20Android%20%7C%20Web-38bdf8?style=for-the-badge)
+[English](README.md) &middot; **Русский**
 
 <br />
 
-<a href="https://github.com/asakue/Sonora/releases/download/v1.1.0/Sonora-v1.1.0-Windows.exe">
-  <img src="https://img.shields.io/badge/Скачать_Windows_EXE-111.9_MB-2563eb?style=for-the-badge&logo=windows&logoColor=white" alt="Скачать Windows EXE" />
-</a>
-<a href="https://github.com/asakue/Sonora/releases/download/v1.1.0/Sonora-v1.1.0.apk">
-  <img src="https://img.shields.io/badge/Скачать_Android_APK-7.9_MB-16a34a?style=for-the-badge&logo=android&logoColor=white" alt="Скачать Android APK" />
-</a>
-<a href="https://github.com/asakue/Sonora/releases/latest">
-  <img src="https://img.shields.io/badge/Все_релизы-Latest-18181b?style=for-the-badge&logo=github&logoColor=white" alt="Все релизы" />
-</a>
+[![Release](https://img.shields.io/github/v/release/asakue/Sonora?style=flat-square&labelColor=18181b&color=52525b)](https://github.com/asakue/Sonora/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/asakue/Sonora/total?style=flat-square&labelColor=18181b&color=3f3f46)](https://github.com/asakue/Sonora/releases)
+[![Stars](https://img.shields.io/github/stars/asakue/Sonora?style=flat-square&labelColor=18181b&color=3f3f46)](https://github.com/asakue/Sonora/stargazers)
+[![License](https://img.shields.io/github/license/asakue/Sonora?style=flat-square&labelColor=18181b&color=3f3f46)](LICENSE)
 
-<br /><br />
+[Скачать для Windows (111.9 MB)](https://github.com/asakue/Sonora/releases/download/v1.1.0/Sonora-v1.1.0-Windows.exe) &nbsp;&middot;&nbsp; [Скачать для Android (7.9 MB)](https://github.com/asakue/Sonora/releases/download/v1.1.0/Sonora-v1.1.0.apk) &nbsp;&middot;&nbsp; [Все релизы](https://github.com/asakue/Sonora/releases/latest)
 
-<img src="docs/demo.gif" alt="Демо адаптивных тем Sonora" width="840" />
+<br />
+
+<img src="docs/demo.gif" alt="Превью адаптивных тем Sonora" width="800" />
 
 </div>
 
 ---
 
-## Возможности
+## Обзор
 
-- **Каталог SoundCloud v2**: полнотекстовый поиск (`Ctrl+K`), стриминг Progressive MP3 и HLS через локальный прокси с пулом соединений и перемоткой (HTTP 206 Range).
-- **Умное радио MildWave**: автоматически формирует персональный поток на основе лайков, времени прослушивания, дослушиваний и пропусков.
-- **Студийный микшер и DSP (Web Audio API)**:
-  - 5-полосный графический эквалайзер (`60 Hz`, `250 Hz`, `1 kHz`, `4 kHz`, `12 kHz`) с готовыми пресетами.
-  - Bass Boost, стереопанорама (Pan) и предусилитель.
-  - **3D Spatial Stereo** (фазовое расширение стереобазы с сохранением плотного моно-баса ниже 220 Hz).
-  - Режимы **Slowed + Reverb** и **Speed Up** (буфер реверберации создаётся лениво по требованию).
-- **Адаптивный дизайн Liquid Glass**:
-  - Динамический фон с двойным crossfade-канвасом, автоматически подбирающий палитру под обложку.
-  - Живой визуализатор спектра в тон обложки с паузой в фоне.
-  - Плавные мобильные дроверы, свайпы и нижняя навигация в Android APK (Capacitor).
-- **Автономность**:
-  - Автоматический поиск и ротация `client_id` SoundCloud при `401/403`.
-  - Локальный профиль (`%APPDATA%\Sonora`) с атомарным сохранением лайков, истории и настроек.
-  - Встроенный standalone-бэкенд — на Windows не нужно ставить Python отдельно.
+Sonora объединяет фронтенд на React 19 + Web Audio DSP с лёгким FastAPI-прокси для SoundCloud v2. В версии для Windows standalone-бэкенд встроен внутрь Electron и запускается на свободном локальном порту параллельно с окном интерфейса.
+
+### Возможности
+
+- **Стриминг SoundCloud v2** — полнотекстовый поиск (`Ctrl+K`), Progressive MP3 и HLS через пул соединений с поддержкой перемотки (HTTP 206 Range).
+- **Радио MildWave** — формирует непрерывную очередь на основе лайков, времени прослушивания, дослушиваний и ранних пропусков.
+- **Микшер и DSP (Web Audio API)** — 5-полосный эквалайзер (`60 Hz`, `250 Hz`, `1 kHz`, `4 kHz`, `12 kHz`) с пресетами, Bass Boost, панорама, предусилитель, пространственный **3D Stereo** и режимы **Slowed + Reverb** / **Speed Up**.
+- **Адаптивный интерфейс Liquid Glass** — двойной предразмытый фон, автоматически извлекающий палитру из обложки, визуализатор спектра в тон трека и мобильные дроверы для Android.
+- **Автономность** — автоматический поиск и ротация `client_id` при `401`/`403`, атомарное хранение профиля в `%APPDATA%\Sonora`, отдельная установка Python на Windows не требуется.
 
 ---
 
-## Производительность десктопа (v1.1.0)
+## Производительность
+
+Замеры на сборке Windows x64 `v1.1.0`:
 
 | Метрика | Значение |
 | :--- | :--- |
-| Открытие окна Electron | **~0.4 с** (параллельно со стартом бэкенда) |
-| Готовность standalone-бэкенда | **~2.45 с** (автовыбор свободного порта при занятом `8000`) |
-| Portable Windows EXE | **111.9 MB** (было 481.5 MB) |
-| Android APK | **7.9 MB** |
-| `/api/stream/{id}/info` из кеша | **~2 мс** (TTL-кеш убирает двойной запрос к API) |
-| Основной JS-бандл | **309 kB** / 94 kB gzip (`hls.js` и модалки подгружаются лениво) |
+| Открытие окна Electron | ~0.4 с (параллельно со стартом бэкенда) |
+| Готовность бэкенда | ~2.45 с (автовыбор свободного порта при занятом `8000`) |
+| Portable Windows EXE | 111.9 MB (было 481.5 MB) |
+| Android APK | 7.9 MB |
+| `/api/stream/{id}/info` из кеша | ~2 мс (TTL-кеш убирает повторные запросы к SoundCloud) |
+| Основной JS-бандл | 309 kB / 94 kB gzip (`hls.js` и модалки загружаются лениво) |
 
 ---
 
-## Галерея тем
+## Темы оформления
 
-| Pink Aura | Blue Aura |
-| :---: | :---: |
-| ![Sonora Pink](docs/screenshots/sonora-pink.png) | ![Sonora Blue](docs/screenshots/sonora-blue.png) |
-| **Amber Aura** | **Dark Aura** |
-| ![Sonora Amber](docs/screenshots/sonora-amber.png) | ![Sonora Dark](docs/screenshots/sonora-dark.png) |
+<table>
+  <tr>
+    <td align="center" width="50%"><img src="docs/screenshots/sonora-pink.png" alt="Pink Aura" width="100%" /><br /><sub>Pink Aura</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/sonora-blue.png" alt="Blue Aura" width="100%" /><br /><sub>Blue Aura</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="50%"><img src="docs/screenshots/sonora-amber.png" alt="Amber Aura" width="100%" /><br /><sub>Amber Aura</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/sonora-dark.png" alt="Dark Aura" width="100%" /><br /><sub>Dark Aura</sub></td>
+  </tr>
+</table>
 
 ---
 
-## Быстрый старт
+## Установка
 
-### Готовые релизы (рекомендуется)
+### Готовые сборки
 
-- **Windows (x64)**: скачайте [`Sonora-v1.1.0-Windows.exe`](https://github.com/asakue/Sonora/releases/download/v1.1.0/Sonora-v1.1.0-Windows.exe) (`111.9 MB`) и запустите — бэкенд FastAPI поднимется автоматически на свободном локальном порту.
-- **Android**: скачайте [`Sonora-v1.1.0.apk`](https://github.com/asakue/Sonora/releases/download/v1.1.0/Sonora-v1.1.0.apk) (`7.9 MB`) и установите.
+| Платформа | Файл | Размер |
+| :--- | :--- | :--- |
+| Windows x64 | [Sonora-v1.1.0-Windows.exe](https://github.com/asakue/Sonora/releases/download/v1.1.0/Sonora-v1.1.0-Windows.exe) | 111.9 MB |
+| Android | [Sonora-v1.1.0.apk](https://github.com/asakue/Sonora/releases/download/v1.1.0/Sonora-v1.1.0.apk) | 7.9 MB |
 
-### Запуск из исходников
+### Из исходников
 
-#### В один клик (Windows)
-- Десктоп (Electron): `start-desktop.bat`
-- Веб-версия (dev): `start.bat` или `.\start.ps1` (`http://localhost:5173`)
+Скрипты запуска для Windows: `start-desktop.bat` (Electron) или `start.bat` / `.\start.ps1` (веб-версия на `http://localhost:5173`).
 
-#### Вручную
-
-**1. Бэкенд (Python 3.10+)**
 ```powershell
+# Бэкенд (Python 3.10+)
 cd backend
 python -m venv .venv
 .\.venv\Scripts\activate
@@ -100,59 +90,57 @@ $env:PYTHONPATH = (Get-Location).Path
 python run.py
 ```
 
-**2. Фронтенд (Node.js 18+)**
 ```powershell
+# Фронтенд (Node.js 18+)
 cd frontend
 npm install
 npm run dev
 ```
 
-**3. Сборка**
 ```powershell
+# Сборка
 cd frontend
 npm run electron:pack   # win-unpacked
-npm run electron:build  # portable EXE
+npm run electron:build  # portable Windows EXE
 npm run apk:build       # Android APK (JDK 21 + Android SDK)
 ```
 
 ---
 
-## Архитектура и стек
+## Стек
 
 | Слой | Технологии |
 | :--- | :--- |
-| **Backend** | Python, FastAPI, Uvicorn, HTTPX (keep-alive пул + TTL-кеш), встроенный `html.parser` |
-| **Frontend** | React 19, TypeScript, Vite 8, Tailwind CSS 4, Lucide Icons, `hls.js` (lazy import) |
-| **Desktop** | Electron 45 + standalone-бэкенд PyInstaller |
-| **Mobile** | Capacitor 8 (Android APK) |
-| **Audio DSP** | Web Audio API (`BiquadFilterNode`, `StereoPannerNode`, `DelayNode`, `ConvolverNode`, `AnalyserNode`) |
+| Backend | Python, FastAPI, Uvicorn, HTTPX (keep-alive пул, TTL-кеш), встроенный `html.parser` |
+| Frontend | React 19, TypeScript, Vite 8, Tailwind CSS 4, Lucide Icons, `hls.js` (динамический импорт) |
+| Desktop | Electron 45, standalone-бэкенд PyInstaller |
+| Mobile | Capacitor 8 (Android) |
+| Audio DSP | Web Audio API (`BiquadFilterNode`, `StereoPannerNode`, `DelayNode`, `ConvolverNode`, `AnalyserNode`) |
 
 ---
 
-## API Эндпоинты
+## API
 
 | Метод | Путь | Описание |
 | :--- | :--- | :--- |
-| `GET` | `/api/health` | Неблокирующая проверка здоровья и статуса кеша `client_id` |
-| `GET` | `/api/search?q={query}&limit=20` | Поиск треков через SoundCloud v2 |
+| `GET` | `/api/health` | Неблокирующая проверка доступности и статуса кеша `client_id` |
+| `GET` | `/api/search?q={query}&limit=20` | Полнотекстовый поиск треков через SoundCloud v2 |
 | `GET` | `/api/tracks/{id}` | Метаданные трека |
 | `GET` | `/api/tracks/{id}/related` | Похожие треки |
-| `GET` | `/api/stream/{id}/info` | Определение формата стрима (`progressive` / `hls`) |
-| `GET` | `/api/stream/{id}/raw` | Аудио-прокси с поддержкой HTTP 206 Range |
+| `GET` | `/api/stream/{id}/info` | Определение протокола (`progressive` / `hls`) |
+| `GET` | `/api/stream/{id}/raw` | Прокси progressive-потока с HTTP 206 Range |
 | `GET` | `/api/stream/{id}/playlist.m3u8` | Переписанный HLS-плейлист через `/api/stream/chunk` |
-| `GET` | `/api/stream/chunk?url=...` | Прокси сегментов (allowlist доменов SoundCloud/CloudFront) |
-| `GET` | `/api/proxy/image?url=...` | Прокси обложек с CORS для извлечения палитры |
-| `POST` | `/api/mildwave/recommend` | Генератор персонального радио MildWave |
+| `GET` | `/api/stream/chunk?url=...` | Прокси сегментов (allowlist SoundCloud/CloudFront) |
+| `GET` | `/api/proxy/image?url=...` | CORS-прокси обложек для извлечения палитры |
+| `POST` | `/api/mildwave/recommend` | Рекомендации персонального радио MildWave |
 
 ---
 
-## Тестирование
+## Проверка
 
 ```powershell
 python backend/test_system.py
 ```
-
-Проверка фронтенда:
 
 ```powershell
 cd frontend
@@ -168,4 +156,4 @@ Sonora — неофициальный клиент для личного и об
 
 ## Лицензия
 
-Проект распространяется под лицензией [MIT](LICENSE).
+[MIT](LICENSE)

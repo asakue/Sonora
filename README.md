@@ -2,96 +2,86 @@
 
 # Sonora
 
-**Hi-Fi SoundCloud Music Player with MildWave smart radio, 5-band EQ, 3D stereo, and adaptive glassmorphism UI.**
+SoundCloud desktop, Android, and web player with MildWave smart radio, 5-band EQ, 3D stereo, and adaptive glassmorphism UI.
 
-**English** | [Русский](README.ru.md)
-
-[![Latest Release](https://img.shields.io/github/v/release/asakue/Sonora?style=for-the-badge&color=6366f1)](https://github.com/asakue/Sonora/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/asakue/Sonora/total?style=for-the-badge&color=ec4899)](https://github.com/asakue/Sonora/releases)
-[![Stars](https://img.shields.io/github/stars/asakue/Sonora?style=for-the-badge&color=f59e0b)](https://github.com/asakue/Sonora/stargazers)
-[![License](https://img.shields.io/github/license/asakue/Sonora?style=for-the-badge&color=10b981)](LICENSE)
-![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20Android%20%7C%20Web-38bdf8?style=for-the-badge)
+**English** &middot; [Русский](README.ru.md)
 
 <br />
 
-<a href="https://github.com/asakue/Sonora/releases/download/v1.1.0/Sonora-v1.1.0-Windows.exe">
-  <img src="https://img.shields.io/badge/Download_Windows_EXE-111.9_MB-2563eb?style=for-the-badge&logo=windows&logoColor=white" alt="Download Windows EXE" />
-</a>
-<a href="https://github.com/asakue/Sonora/releases/download/v1.1.0/Sonora-v1.1.0.apk">
-  <img src="https://img.shields.io/badge/Download_Android_APK-7.9_MB-16a34a?style=for-the-badge&logo=android&logoColor=white" alt="Download Android APK" />
-</a>
-<a href="https://github.com/asakue/Sonora/releases/latest">
-  <img src="https://img.shields.io/badge/All_Releases-Latest-18181b?style=for-the-badge&logo=github&logoColor=white" alt="All Releases" />
-</a>
+[![Release](https://img.shields.io/github/v/release/asakue/Sonora?style=flat-square&labelColor=18181b&color=52525b)](https://github.com/asakue/Sonora/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/asakue/Sonora/total?style=flat-square&labelColor=18181b&color=3f3f46)](https://github.com/asakue/Sonora/releases)
+[![Stars](https://img.shields.io/github/stars/asakue/Sonora?style=flat-square&labelColor=18181b&color=3f3f46)](https://github.com/asakue/Sonora/stargazers)
+[![License](https://img.shields.io/github/license/asakue/Sonora?style=flat-square&labelColor=18181b&color=3f3f46)](LICENSE)
 
-<br /><br />
+[Download for Windows (111.9 MB)](https://github.com/asakue/Sonora/releases/download/v1.1.0/Sonora-v1.1.0-Windows.exe) &nbsp;&middot;&nbsp; [Download for Android (7.9 MB)](https://github.com/asakue/Sonora/releases/download/v1.1.0/Sonora-v1.1.0.apk) &nbsp;&middot;&nbsp; [All Releases](https://github.com/asakue/Sonora/releases/latest)
 
-<img src="docs/demo.gif" alt="Sonora Adaptive Glassmorphism Themes Demo" width="840" />
+<br />
+
+<img src="docs/demo.gif" alt="Sonora adaptive themes preview" width="800" />
 
 </div>
 
 ---
 
-## Highlights
+## Overview
 
-- **SoundCloud v2 Catalog**: full-text search (`Ctrl+K`), progressive MP3 and HLS streaming through a pooled local proxy with HTTP 206 Range seeking.
-- **MildWave Smart Radio**: generates an endless personalized stream based on your likes, listening duration, completions, and skips. One-click **Mix** rebuilds the queue instantly.
-- **Studio Audio Mixer & DSP (Web Audio API)**:
-  - 5-band graphic equalizer (`60 Hz`, `250 Hz`, `1 kHz`, `4 kHz`, `12 kHz`) with built-in presets.
-  - Bass Boost, stereo balance (Pan), and input preamp.
-  - **3D Spatial Stereo** cross-channel Haas & allpass phase decorrelator (keeps sub-bass tight and centered below 220 Hz).
-  - Live **Slowed + Reverb** and **Speed Up** modes with lazy-allocated reverb impulse.
-- **Adaptive Liquid Glass UI**:
-  - Dual-canvas ambient backdrop pre-blurred on track change, automatically extracting each cover's palette.
-  - Live spectrum visualizer synced to the cover's monochromatic gradient.
-  - Hardware-accelerated mobile drawers, swipe gestures, and bottom navigation for Android APK (Capacitor).
-- **Self-contained & Fast**:
-  - Automatic SoundCloud `client_id` discovery and rotation on `401/403`.
-  - Local persistent profile (`%APPDATA%\Sonora`) with atomic writes for likes, history, and preferences.
-  - Bundled standalone Python backend — no separate Python install required on Windows.
+Sonora pairs a React 19 + Web Audio DSP frontend with a lightweight FastAPI streaming proxy for SoundCloud v2. On Windows, the standalone Python backend is bundled directly inside Electron and started on an available local port in parallel with the UI.
+
+### Features
+
+- **SoundCloud v2 streaming** — full-text search (`Ctrl+K`), progressive MP3 and HLS playback over a pooled keep-alive proxy with HTTP 206 Range seeking.
+- **MildWave radio** — generates continuous queues weighted by likes, listen duration, completions, and early skips.
+- **Web Audio DSP mixer** — 5-band graphic EQ (`60 Hz`, `250 Hz`, `1 kHz`, `4 kHz`, `12 kHz`) with presets, Bass Boost, pan, preamp, cross-channel Haas **3D stereo**, and live **Slowed + Reverb** / **Speed Up** modes.
+- **Adaptive Liquid Glass UI** — dual-canvas pre-blurred ambient backdrop tinted from each track's artwork, spectrum visualizer synced to the cover palette, and mobile swipe drawers for Android.
+- **Self-contained runtime** — automatic SoundCloud `client_id` discovery and rotation on `401`/`403`, atomic local profile storage (`%APPDATA%\Sonora`), no separate Python installation required.
 
 ---
 
-## Desktop Performance (v1.1.0)
+## Performance
+
+Measured on the Windows x64 `v1.1.0` build:
 
 | Metric | Value |
 | :--- | :--- |
-| Electron window load | **~0.4 s** (parallel with backend startup) |
-| Standalone backend startup | **~2.45 s** (auto-picks a free port if `8000` is busy) |
-| Portable Windows EXE size | **111.9 MB** (down from 481.5 MB) |
-| Android APK size | **7.9 MB** |
-| Cached `/api/stream/{id}/info` | **~2 ms** (TTL cache eliminates double API fetches) |
-| Initial JS bundle | **309 kB** / 94 kB gzip (`hls.js` & modals lazy-loaded) |
+| Electron window load | ~0.4 s (parallel with backend startup) |
+| Backend readiness | ~2.45 s (auto-selects a free port if `8000` is in use) |
+| Portable Windows EXE | 111.9 MB (down from 481.5 MB) |
+| Android APK | 7.9 MB |
+| Cached `/api/stream/{id}/info` | ~2 ms (TTL cache skips duplicate SoundCloud requests) |
+| Initial JS bundle | 309 kB / 94 kB gzip (`hls.js` and modals lazy-loaded) |
 
 ---
 
-## Theme Gallery
+## Themes
 
-| Pink Aura | Blue Aura |
-| :---: | :---: |
-| ![Sonora Pink](docs/screenshots/sonora-pink.png) | ![Sonora Blue](docs/screenshots/sonora-blue.png) |
-| **Amber Aura** | **Dark Aura** |
-| ![Sonora Amber](docs/screenshots/sonora-amber.png) | ![Sonora Dark](docs/screenshots/sonora-dark.png) |
+<table>
+  <tr>
+    <td align="center" width="50%"><img src="docs/screenshots/sonora-pink.png" alt="Pink Aura" width="100%" /><br /><sub>Pink Aura</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/sonora-blue.png" alt="Blue Aura" width="100%" /><br /><sub>Blue Aura</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="50%"><img src="docs/screenshots/sonora-amber.png" alt="Amber Aura" width="100%" /><br /><sub>Amber Aura</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/sonora-dark.png" alt="Dark Aura" width="100%" /><br /><sub>Dark Aura</sub></td>
+  </tr>
+</table>
 
 ---
 
-## Quick Start
+## Installation
 
-### Prebuilt Releases (Recommended)
+### Prebuilt Binaries
 
-- **Windows (x64)**: download [`Sonora-v1.1.0-Windows.exe`](https://github.com/asakue/Sonora/releases/download/v1.1.0/Sonora-v1.1.0-Windows.exe) (`111.9 MB`) and run it — the FastAPI backend starts automatically on a free local port.
-- **Android**: download [`Sonora-v1.1.0.apk`](https://github.com/asakue/Sonora/releases/download/v1.1.0/Sonora-v1.1.0.apk) (`7.9 MB`) and install it.
+| Platform | Package | Size |
+| :--- | :--- | :--- |
+| Windows x64 | [Sonora-v1.1.0-Windows.exe](https://github.com/asakue/Sonora/releases/download/v1.1.0/Sonora-v1.1.0-Windows.exe) | 111.9 MB |
+| Android | [Sonora-v1.1.0.apk](https://github.com/asakue/Sonora/releases/download/v1.1.0/Sonora-v1.1.0.apk) | 7.9 MB |
 
-### Run from Source
+### From Source
 
-#### One-click scripts (Windows)
-- Desktop (Electron): `start-desktop.bat`
-- Browser dev mode: `start.bat` or `.\start.ps1` (opens `http://localhost:5173`)
+One-click launchers on Windows: `start-desktop.bat` (Electron) or `start.bat` / `.\start.ps1` (web dev server at `http://localhost:5173`).
 
-#### Manual setup
-
-**1. Backend (Python 3.10+)**
 ```powershell
+# Backend (Python 3.10+)
 cd backend
 python -m venv .venv
 .\.venv\Scripts\activate
@@ -99,66 +89,58 @@ pip install -r requirements.txt
 $env:PYTHONPATH = (Get-Location).Path
 python run.py
 ```
-> API runs at `http://127.0.0.1:8000` (override with `PORT`).
 
-**2. Frontend (Node.js 18+)**
 ```powershell
+# Frontend (Node.js 18+)
 cd frontend
 npm install
 npm run dev
 ```
 
-**3. Packaging**
 ```powershell
-# Desktop unpacked folder / portable EXE
+# Packaging
 cd frontend
-npm run electron:pack
-npm run electron:build
-
-# Android APK (requires JDK 21 + Android SDK)
-npm run apk:build
+npm run electron:pack   # unpacked desktop build
+npm run electron:build  # portable Windows EXE
+npm run apk:build       # Android APK (JDK 21 + Android SDK)
 ```
 
 ---
 
-## Architecture & Stack
+## Stack
 
 | Layer | Technologies |
 | :--- | :--- |
-| **Backend** | Python, FastAPI, Uvicorn, HTTPX (keep-alive pool + TTL cache), stdlib `html.parser` |
-| **Frontend** | React 19, TypeScript, Vite 8, Tailwind CSS 4, Lucide Icons, `hls.js` (lazy-loaded) |
-| **Desktop** | Electron 45 + PyInstaller standalone backend |
-| **Mobile** | Capacitor 8 (Android APK) |
-| **Audio DSP** | Web Audio API (`BiquadFilterNode`, `StereoPannerNode`, `DelayNode`, `ConvolverNode`, `AnalyserNode`) |
+| Backend | Python, FastAPI, Uvicorn, HTTPX (keep-alive pool, TTL cache), stdlib `html.parser` |
+| Frontend | React 19, TypeScript, Vite 8, Tailwind CSS 4, Lucide Icons, `hls.js` (dynamic import) |
+| Desktop | Electron 45, PyInstaller standalone backend |
+| Mobile | Capacitor 8 (Android) |
+| Audio DSP | Web Audio API (`BiquadFilterNode`, `StereoPannerNode`, `DelayNode`, `ConvolverNode`, `AnalyserNode`) |
 
 ---
 
-## API Endpoints
+## API Reference
 
-| Method | Path | Description |
+| Method | Endpoint | Description |
 | :--- | :--- | :--- |
 | `GET` | `/api/health` | Non-blocking server health and cached `client_id` status |
 | `GET` | `/api/search?q={query}&limit=20` | Full-text track search via SoundCloud v2 |
 | `GET` | `/api/tracks/{id}` | Track metadata |
 | `GET` | `/api/tracks/{id}/related` | Related tracks |
-| `GET` | `/api/stream/{id}/info` | Resolves stream protocol (`progressive` / `hls`) |
-| `GET` | `/api/stream/{id}/raw` | Proxied progressive audio with HTTP 206 Range support |
-| `GET` | `/api/stream/{id}/playlist.m3u8` | Rewritten HLS playlist proxied through `/api/stream/chunk` |
-| `GET` | `/api/stream/chunk?url=...` | Allowlisted SoundCloud/CloudFront audio segment proxy |
-| `GET` | `/api/proxy/image?url=...` | CORS-safe artwork proxy for color palette extraction |
-| `POST` | `/api/mildwave/recommend` | Personalized MildWave radio track generator |
+| `GET` | `/api/stream/{id}/info` | Stream protocol lookup (`progressive` / `hls`) |
+| `GET` | `/api/stream/{id}/raw` | Proxied progressive stream with HTTP 206 Range support |
+| `GET` | `/api/stream/{id}/playlist.m3u8` | Rewritten HLS playlist proxied via `/api/stream/chunk` |
+| `GET` | `/api/stream/chunk?url=...` | Allowlisted SoundCloud/CloudFront segment proxy |
+| `GET` | `/api/proxy/image?url=...` | CORS-safe artwork proxy for palette extraction |
+| `POST` | `/api/mildwave/recommend` | Personalized MildWave track recommendations |
 
 ---
 
 ## Verification
 
-Run the end-to-end backend smoke test (health, search, track info, stream proxy, MildWave):
-
 ```powershell
 python backend/test_system.py
 ```
-
-Frontend lint & build check:
 
 ```powershell
 cd frontend
@@ -170,8 +152,8 @@ npm run build
 
 ## Disclaimer
 
-Sonora is an unofficial client for educational and personal use and is not affiliated with SoundCloud.
+Sonora is an unofficial client for personal and educational use and is not affiliated with SoundCloud.
 
 ## License
 
-Released under the [MIT License](LICENSE).
+[MIT](LICENSE)
