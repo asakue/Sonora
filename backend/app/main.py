@@ -48,7 +48,7 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(
     title="Sonora Audio API",
     description="SoundCloud v2 streaming proxy & MildWave recommendation engine",
-    version="1.1.0",
+    version="1.1.1",
     lifespan=lifespan,
 )
 

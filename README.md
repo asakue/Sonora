@@ -13,7 +13,7 @@ SoundCloud desktop, Android, and web player with MildWave smart radio, 5-band EQ
 [![Stars](https://img.shields.io/github/stars/asakue/Sonora?style=flat-square&labelColor=18181b&color=3f3f46)](https://github.com/asakue/Sonora/stargazers)
 [![License](https://img.shields.io/github/license/asakue/Sonora?style=flat-square&labelColor=18181b&color=3f3f46)](LICENSE)
 
-[Download for Windows (111.9 MB)](https://github.com/asakue/Sonora/releases/download/v1.1.0/Sonora-v1.1.0-Windows.exe) &nbsp;&middot;&nbsp; [Download for Android (7.9 MB)](https://github.com/asakue/Sonora/releases/download/v1.1.0/Sonora-v1.1.0.apk) &nbsp;&middot;&nbsp; [All Releases](https://github.com/asakue/Sonora/releases/latest)
+[Download for Windows (111.9 MB)](https://github.com/asakue/Sonora/releases/download/v1.1.1/Sonora-v1.1.1-Windows.exe) &nbsp;&middot;&nbsp; [Download for Android (7.8 MB)](https://github.com/asakue/Sonora/releases/download/v1.1.1/Sonora-v1.1.1.apk) &nbsp;&middot;&nbsp; [All Releases](https://github.com/asakue/Sonora/releases/latest)
 
 <br />
 
@@ -39,14 +39,14 @@ Sonora pairs a React 19 + Web Audio DSP frontend with a lightweight FastAPI stre
 
 ## Performance
 
-Measured on the Windows x64 `v1.1.0` build:
+Measured on the Windows x64 `v1.1.1` build:
 
 | Metric | Value |
 | :--- | :--- |
 | Electron window load | ~0.4 s (parallel with backend startup) |
 | Backend readiness | ~2.45 s (auto-selects a free port if `8000` is in use) |
 | Portable Windows EXE | 111.9 MB (down from 481.5 MB) |
-| Android APK | 7.9 MB |
+| Android APK | 7.8 MB |
 | Cached `/api/stream/{id}/info` | ~2 ms (TTL cache skips duplicate SoundCloud requests) |
 | Initial JS bundle | 309 kB / 94 kB gzip (`hls.js` and modals lazy-loaded) |
 
@@ -73,8 +73,8 @@ Measured on the Windows x64 `v1.1.0` build:
 
 | Platform | Package | Size |
 | :--- | :--- | :--- |
-| Windows x64 | [Sonora-v1.1.0-Windows.exe](https://github.com/asakue/Sonora/releases/download/v1.1.0/Sonora-v1.1.0-Windows.exe) | 111.9 MB |
-| Android | [Sonora-v1.1.0.apk](https://github.com/asakue/Sonora/releases/download/v1.1.0/Sonora-v1.1.0.apk) | 7.9 MB |
+| Windows x64 | [Sonora-v1.1.1-Windows.exe](https://github.com/asakue/Sonora/releases/download/v1.1.1/Sonora-v1.1.1-Windows.exe) | 111.9 MB |
+| Android | [Sonora-v1.1.1.apk](https://github.com/asakue/Sonora/releases/download/v1.1.1/Sonora-v1.1.1.apk) | 7.8 MB |
 
 ### From Source
 
